@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.a6000.hdmifix"
+    android:versionCode="2"
+    android:versionName="1.1">
+
+    <uses-sdk android:minSdkVersion="10" android:targetSdkVersion="10" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application android:label="HDMI Fix" android:icon="@android:drawable/ic_menu_view">
+        <activity android:name=".StatusActivity" android:theme="@android:style/Theme.Black.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Power-on resumes a RAM snapshot of Android, so BOOT_COMPLETED never comes. On each
+             resume PackageManager re-registers every app from flash and re-broadcasts these. -->
+        <receiver android:name=".ApplyReceiver">
+            <intent-filter>
+                <action android:name="PackageManagerService.intent.action.ACTION_PACKAGE_LIST_ADDED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.android.server.SyncAndroidService.RESUME" />
+                <category android:name="com.android.server.SyncAndroidService.RESUME" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
