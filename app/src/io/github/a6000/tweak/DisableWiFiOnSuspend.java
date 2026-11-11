@@ -10,5 +10,6 @@ public class DisableWiFiOnSuspend extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         ((WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).setWifiEnabled(false);
+        Config.log("suspend", "wifi: disabled for power-off");
     }
 }

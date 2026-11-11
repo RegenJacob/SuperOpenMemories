@@ -124,3 +124,12 @@ def test_lib_not_mapped(cam, tmp_path):
     shutil.rmtree(tmp_path / 'proc' / '148')
     assert cam.run() == {'hdmi_onetouchplay': 'nolib'}
     assert 'not mapped' in cam.log()
+
+
+@pytest.mark.parametrize('script', ['boot.sh', 'watch.sh'])
+def test_root_scripts_use_camera_applets(script):
+    import re
+    text = (REPO / 'app/root' / script).read_text()
+    used = set(re.findall(r'\$B (\w+)', text))
+    assert used, 'no $B applet calls found'
+    assert used <= set(CAMERA_APPLETS), f'{script} uses applets the camera lacks: {sorted(used - set(CAMERA_APPLETS))}'

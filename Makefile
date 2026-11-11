@@ -46,7 +46,7 @@ ADB_OBJS := $(ADB_SRCS:native/adbd/adb/%.c=$(B)/adbd/%.o)
 
 # Everything under lib/armeabi/ in the apk. The installer only unpacks lib*.so, so the
 # executables and text files are named that way.
-LIBS := $(addprefix $(B)/apk/lib/armeabi/,libtweak.so libadbd.so libpokemem.so libboot.so libpatches.so)
+LIBS := $(addprefix $(B)/apk/lib/armeabi/,libtweak.so libadbd.so libpokemem.so libboot.so libwatch.so libpatches.so)
 
 JAVA_SRCS := $(shell find app/src -name '*.java')
 RES := $(shell find app/res -type f)
@@ -88,6 +88,10 @@ $(B)/apk/lib/armeabi/libpokemem.so: native/pokemem.c
 		-Wl,--build-id=none -o $@ $<
 
 $(B)/apk/lib/armeabi/libboot.so: app/root/boot.sh
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(B)/apk/lib/armeabi/libwatch.so: app/root/watch.sh
 	@mkdir -p $(@D)
 	cp $< $@
 

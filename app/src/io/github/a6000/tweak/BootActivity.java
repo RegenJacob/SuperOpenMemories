@@ -40,12 +40,12 @@ public class BootActivity extends ItemActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        addLabel("At every power-on, without opening this app:");
+        addLabel("At every power-on (and when the app menu opens), without opening this app:");
         addSwitch("Enable Wifi", new ConfigSwitch(Config.WIFI, false, "Needed for telnet and ADB"));
         addSwitch("Start telnet", new ConfigSwitch(Config.TELNET, false, "Root shell on port 23, no password"));
         addSwitch("Start ADB", new ConfigSwitch(Config.ADB, false, "adbd on port 5555"));
 
-        addLabel("Memory patches (RAM only, never written to flash):");
+        addLabel("Memory patches, applied at power-on (RAM only, never written to flash):");
         for (final Patches.Patch patch : Patches.load(this)) {
             addSwitch(patch.title, new ConfigSwitch(Config.patchKey(patch.name), patch.defaultOn, "") {
                 @Override

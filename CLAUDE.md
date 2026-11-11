@@ -67,12 +67,16 @@ Source: https://openmemories.readthedocs.io/hardware.html
 - **UI process:** `im.elf` (root). It was pid 148 with `viewUnified2.so` at `0x1667c000` on every boot so far, but always look it up in `/proc/*/maps`.
 - **Access:** only while OpenMemories-Tweak's network is on: telnet `:23` (root busybox 1.13 ash) and adb `:5555` (uid shell). It does not survive a power cycle.
   - busybox 1.13.4: call applets as `busybox X`. It has **no `head`, `tr`, `awk` or `ps`** (full list in `host/tests/test_boot_sh.py`, which enforces it for `boot.sh`). No `dd conv=notrunc`. Use `pokemem` for memory writes.
-- **Power-on resumes a RAM snapshot.** Android is not booted: `SyncAndroidService :Resume`, same pids. So **BOOT_COMPLETED never fires**.
-  - `/data/data` is a RAM disk (so SharedPreferences are lost). PackageManager re-registers every app from flash ("syncAppsFromFilesystemToRam") and re-broadcasts `PACKAGE_ADDED` per app plus Sony's `PackageManagerService.intent.action.ACTION_PACKAGE_LIST_ADDED`, about 1.9 s after power-on. hdmifix and the new app's `BootReceiver` listen for these.
-  - **Don't** `am broadcast` that list action by hand: it hung adb and dropped the camera off Wi-Fi.
-- **An app process dying** (crash, illegal instruction) drops the camera back to live view and turns Wi-Fi off, so adb/telnet vanish. It looks like a camera reset but isn't.
-- **Logging across a crash:** start logcat as root over telnet with HUP ignored (`( trap '' HUP; exec busybox chroot /android /system/bin/logcat -f /data/local/tmp/X ) &`) plus a `busybox sync` loop. `adb shell … &` dies with the session. For native code, `make TRACE=1` makes `libtweak.so` append fsync'd steps to `/sdcard/A6KTRACE.TXT`.
-- **Root commands seem to run one at a time:** a slow `shell_exec_async` command blocks every app's later ones (Tweak's switches then hit "waitFor timed out"). Background anything slow.
+- **Power-off suspends; power-on resumes.** Android is not booted (`SyncAndroidService :Resume: im_type=N`, same pids), so **BOOT_COMPLETED never fires**.
+  - At power-off (`SyncAndroidService.SUSPEND`) app processes are killed and `wpa_supplicant` exits, but the camera's Linux side keeps running: im.elf, root processes and root `logcat` keep going (uptime continues). **Memory patches in im.elf persist across power cycles.**
+  - `im_type=8` (only the first power-on after an app install/upgrade): PackageManager re-registers every app ("syncAppsFromFilesystemToRam") and broadcasts `PACKAGE_ADDED` per app plus Sony's `PackageManagerService.intent.action.ACTION_PACKAGE_LIST_ADDED`, about 1.9 s in.
+  - `im_type=4` (every normal power-on): **no broadcast an app can receive** until the app menu opens (`com.android.server.DAConnectionManagerService.BootCompleted`). The app's root `watch.sh` follows logcat for `:Resume:` and sends `io.github.a6000.tweak.POWER_ON`; Wi-Fi/telnet/ADB are up ~20 s after power-on, in live view (verified 2026-11-10).
+  - `/data/data` is a RAM disk (SharedPreferences are lost).
+  - **Don't** `am broadcast` the package-list action by hand: it hung adb and dropped the camera off Wi-Fi.
+- **The CPU can't run NEON/VFP code from apps.** Executing it kills the process; the camera then drops to live view and Wi-Fi goes down, which looks like a camera reset. Build camera code with `-mfloat-abi=soft -mfpu=none` (the Makefile does).
+- **Camera busybox 1.13.4** (`/bin/busybox`, nflasha7) has no `head`, `tr`, `awk` or `ps`, and its `grep -x`/`-F` don't work. The full applet list is in `host/tests/test_boot_sh.py`.
+- **Telnet clients must send CRLF.** With bare LF the shell never sees `exit` and stays alive; repeated probes leaked 150+ shells. Port-probing :23 (`</dev/tcp/…/23`) leaks one shell per probe.
+- **Sony's root command runner** (`shell_exec_async`) appears to run one command at a time, so background (`&`) anything slow.
 - **Root from an app:** Sony's `shell_exec_async` sends an OSAL message (`0x94020A`, payload `0x940005` + command, ≤255 bytes) to a root daemon that runs the command outside the chroot. It is fire-and-forget. Backup.bin access uses OSAL messages too (`0x3E014D` backup, `0x3E0166` backup_senser). Layouts are from OpenMemories-Platform; our C version is `app/jni/tweak.c`.
   - App libs as root sees them: `/android/data/lib/<pkg>/lib/`. `/data/data/<pkg>/lib` is a chroot-only symlink.
   - New app data: `/android/data/local/a6000tweak/` (`boot.conf`, `boot.log`, `status`). `boot.conf` is written via root shells. `boot.log` is shared: `boot.sh` (root) and the app's `BootReceiver` both append, and the app's Logs tab shows it. hdmifix log: `/android/data/local/tmp/hdmifix.log`.
@@ -85,7 +89,7 @@ Source: https://openmemories.readthedocs.io/hardware.html
 - **Repro:** live view → `ffmpeg -f v4l2 -input_format mjpeg -video_size 1920x1080 -i /dev/video0 -t 20 -vf fps=1 f_%02d.jpg`.
 
 ## Build and deploy
-- `make`: aapt2 (res + R.java) → javac → d8 `--min-api 10` → zip with `lib/armeabi/` (`libtweak.so`, `libadbd.so`, `libpokemem.so`, `libboot.so` = `boot.sh`, `libpatches.so` = all `.patch` files) → zipalign → apksigner **v1 only**. Needs `~/Android/Sdk` (build-tools, a platform, NDK 26), `arm-none-eabi-gcc`, and `uv` for tests.
+- `make`: aapt2 (res + R.java) → javac → d8 `--min-api 10` → zip with `lib/armeabi/` (`libtweak.so`, `libadbd.so`, `libpokemem.so`, `libboot.so` = `boot.sh`, `libwatch.so` = `watch.sh`, `libpatches.so` = all `.patch` files) → zipalign → apksigner **v1 only**. Needs `~/Android/Sdk` (build-tools, a platform, NDK 26), `arm-none-eabi-gcc`, and `uv` for tests.
 - **Camera native code:** NDK clang with `--target=armv7a-linux-androideabi9 -mfloat-abi=soft -mfpu=none`, `-nostdlib`, linked against `build/stubs/*.so` generated from `native/stubs/*.syms`. Any symbol the camera's 2.3 bionic lacks is a link error.
   - **No NEON/VFP:** the NDK's armv7a default emits NEON even for inlined `memset`, and it kills the app on the camera. Check with `llvm-objdump -d` that our `.so` files contain no `v*` instructions.
   - Executables must be non-PIE (`-no-pie`), with `native/crt0.S` as the entry point (Gingerbread's `__libc_init` structors differ).

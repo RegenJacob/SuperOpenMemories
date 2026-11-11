@@ -26,6 +26,14 @@
         <activity android:name=".BootActivity" android:theme="@style/BaseTheme" />
         <activity android:name=".LogsActivity" android:theme="@android:style/Theme.Black.NoTitleBar" />
 
+        <!-- Records Wi-Fi state changes in the power-on log (Logs tab). -->
+        <receiver android:name=".WifiLogger">
+            <intent-filter>
+                <action android:name="android.net.wifi.WIFI_STATE_CHANGED" />
+                <action android:name="android.net.wifi.STATE_CHANGE" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".DisableWiFiOnSuspend">
             <intent-filter>
                 <action android:name="com.android.server.SyncAndroidService.SUSPEND"/>
@@ -34,8 +42,15 @@
         </receiver>
 
         <!-- Power-on resumes a RAM snapshot of Android, so BOOT_COMPLETED never comes. On each
-             resume PackageManager re-registers every app from flash and re-broadcasts these. -->
+             resume PackageManager re-registers every app from flash and re-broadcasts these.
+             Android also suspends whenever the camera leaves the app menu, and resumes (without
+             the package broadcasts) when it is reopened; Sony then sends DAConnectionManagerService
+             .BootCompleted. -->
         <receiver android:name=".BootReceiver">
+            <intent-filter>
+                <action android:name="com.android.server.DAConnectionManagerService.BootCompleted" />
+                <category android:name="com.android.server.DAConnectionManagerService.BootCompleted" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="PackageManagerService.intent.action.ACTION_PACKAGE_LIST_ADDED" />
             </intent-filter>

@@ -42,6 +42,15 @@ public class Daemons {
             Shell.exec("kill -HUP " + pid);
     }
 
+    /**
+     * Starts root/watch.sh in the background. Without restart it exits at once if one is already
+     * running; restart replaces it (an app upgrade leaves the old one running the old script).
+     */
+    public static void startWatcher(Context context, boolean restart) throws NativeException {
+        String dir = "/android/data/lib/" + context.getPackageName() + "/lib";
+        Shell.exec("/bin/busybox sh " + dir + "/libwatch.so " + (restart ? "restart" : "start") + " </dev/null >/dev/null 2>&1 &");
+    }
+
     private static String join(String[] parts) {
         StringBuilder sb = new StringBuilder();
         for (String p : parts)

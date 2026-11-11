@@ -26,6 +26,8 @@ public class Config {
     public static final File CONF = new File(DIR, "boot.conf");
     public static final File LOG = new File(DIR, "boot.log");
     public static final File STATUS = new File(DIR, "status");
+    /** This app's environment as shell exports, for root/watch.sh to run `am` in the chroot. */
+    public static final File ENV = new File(DIR, "android.env");
 
     public static final String WIFI = "wifi";
     public static final String TELNET = "telnet";
@@ -45,6 +47,21 @@ public class Config {
             Logger.error("Config.log", line.trim());
         }
         Logger.info("Config.log", line.trim());
+    }
+
+    public static void saveEnvironment() {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : System.getenv().entrySet()) {
+            if (e.getKey().matches("[A-Z_][A-Z0-9_]*") && e.getValue().indexOf('\'') < 0)
+                sb.append("export ").append(e.getKey()).append("='").append(e.getValue()).append("'\n");
+        }
+        try {
+            FileWriter w = new FileWriter(ENV);
+            w.write(sb.toString());
+            w.close();
+        } catch (IOException e) {
+            Logger.error("Config.saveEnvironment", e);
+        }
     }
 
     public static String patchKey(String patchName) {

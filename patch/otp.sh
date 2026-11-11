@@ -26,7 +26,7 @@ VPTR_OFF=0x451748            # ActionOneTouchPlay vtable (0x451740) + 8, as stor
 # spelled '@''@' in the command so the echoed input line never matches.
 tn() (
 	set +o pipefail  # nc may close before the writer finishes; that's not an error here
-	{ sleep 1; printf '%s\n' "$1"; sleep "${2:-$WAIT}"; printf 'exit\n'; sleep 1; } |
+	{ sleep 1; printf '%s\r\n' "$1"; sleep "${2:-$WAIT}"; printf 'exit\r\n'; sleep 1; } |
 		nc -w 5 "$CAM" 23 | tr -d '\r' | sed -n 's/^@@ //p'
 )
 

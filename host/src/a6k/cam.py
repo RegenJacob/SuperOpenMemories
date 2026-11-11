@@ -37,9 +37,11 @@ class Camera:
         """
         with socket.create_connection((self.host, 23), timeout=10) as s:
             time.sleep(1)
-            s.sendall(command.encode() + b'\n')
+            # Telnet line ends are CRLF; with a bare LF busybox telnetd runs the command but the
+            # shell never sees `exit`, so the session (and its shell) stay alive on the camera.
+            s.sendall(command.encode() + b'\r\n')
             time.sleep(self.wait if wait is None else wait)
-            s.sendall(b'exit\n')
+            s.sendall(b'exit\r\n')
             data = b''
             s.settimeout(3)
             try:
