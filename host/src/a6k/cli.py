@@ -51,7 +51,7 @@ def main() -> None:
     p.add_argument('backupFile', type=argparse.FileType('rb'))
 
     cam = sub.add_parser('cam', help='Dev commands over telnet/adb (camera on Wi-Fi with telnet running)')
-    cam.add_argument('--host', default=os.environ.get('CAM', '10.0.10.107'), help='camera IP (env CAM)')
+    cam.add_argument('--host', default=os.environ.get('CAM'), help='camera IP (env CAM)')
     cam.add_argument('--wait', type=float, default=float(os.environ.get('WAIT', '4')),
                      help='seconds to wait for each telnet command (env WAIT)')
     cam_sub = cam.add_subparsers(dest='cam_command', required=True)
@@ -73,6 +73,8 @@ def main() -> None:
         from . import cam as c
         if args.cam_command == 'shot':
             return c.shot(args.file, args.video)
+        if not args.host:
+            cam.error('set the camera IP with --host or CAM')
         camera = c.Camera(args.host, args.wait)
         match args.cam_command:
             case 'check': c.check(camera)

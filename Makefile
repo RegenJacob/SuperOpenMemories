@@ -1,7 +1,7 @@
 # a6000 Tweak: Android app (API 10) + native code for the camera + host tools.
 #
 #   make            build build/a6000tweak.apk
-#   make install    adb install it (CAM=ip, default below)
+#   make install    adb install it over Wi-Fi (CAM=camera-ip, required)
 #   make test       host tests (Python + boot.sh)
 #   make lint       ruff on host/
 #   make ci         everything CI runs (no camera needed)
@@ -14,7 +14,7 @@ SDK ?= $(or $(ANDROID_HOME),$(HOME)/Android/Sdk)
 NDK ?= $(lastword $(sort $(wildcard $(SDK)/ndk/*)))
 BT ?= $(shell ls -d $(SDK)/build-tools/* | sort -V | tail -1)
 JAR ?= $(shell ls -d $(SDK)/platforms/android-*/android.jar | sort -V | tail -1)
-CAM ?= 10.0.10.107
+CAM ?=
 
 TC := $(NDK)/toolchains/llvm/prebuilt/linux-x86_64
 BUILTINS = $(firstword $(wildcard $(TC)/lib/clang/*/lib/linux/libclang_rt.builtins-arm-android.a))
@@ -128,6 +128,8 @@ $(APK): $(B)/res.apk $(B)/classes.dex $(LIBS) $(KS)
 	@ls -l $@
 
 install: $(APK)
+	@test -n "$(CAM)" || { echo "usage: make install CAM=<camera-ip>"; exit 1; }
+	adb connect $(CAM):5555
 	adb -s $(CAM):5555 install -r $(APK)
 
 # --- host ---

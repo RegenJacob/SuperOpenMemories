@@ -93,21 +93,6 @@ public class Tweaks {
         };
     }
 
-    public static BackupTweak recLimit4k() {
-        return new BackupTweak(Backup.REC_LIMIT_4K, false, new byte[] {0x2c, 0x01}, new byte[] {(byte) 0xff, 0x7f}) {
-            @Override
-            public String getSummary() {
-                try {
-                    byte[] v = value();
-                    int limit = (v[0] & 0xff) | (v[1] << 8);
-                    return String.format("%dh %02dm %02ds", limit / 3600, limit / 60 % 60, limit % 60);
-                } catch (NativeException e) {
-                    return "";
-                }
-            }
-        };
-    }
-
     public static BackupTweak palNtscSelector() {
         return new BackupTweak(Backup.PAL_NTSC_SELECTOR, true, new byte[] {0}, new byte[] {1});
     }

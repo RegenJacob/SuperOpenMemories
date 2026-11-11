@@ -25,7 +25,9 @@ log() { echo "$($B date '+%m-%d %H:%M:%S') [$REASON] $1" >> $LOG; }
 
 # Keep the log short; it lives on flash.
 [ -f $LOG ] && $B tail -n 100 $LOG > $LOG.tmp && $B mv $LOG.tmp $LOG
-# The app (not root) appends its own power-on actions to the same log.
+# The app (not root) appends its own power-on actions to the same log and writes android.env
+# here, so the directory is world-writable. That exposes nothing new: any app can already run
+# root commands through Sony's daemon.
 $B touch $LOG
 $B chmod 777 $D
 $B chmod 666 $LOG
@@ -37,10 +39,12 @@ enabled() {
 }
 
 # find_lib PATH: sets PID and BASE (hex, no 0x) of the first process with PATH mapped r-xp at
-# offset 0. Target processes like im.elf are normally up long before Android, but wait up to 60 s.
-FOUND_LIB=
+# offset 0. Target processes like im.elf are normally up long before Android, but wait up to 60 s
+# (once per lib: later patches on a lib that never showed up fail at once).
+FOUND_LIB= MISSING_LIB=
 find_lib() {
 	[ "$FOUND_LIB" = "$1" ] && return 0
+	[ "$MISSING_LIB" = "$1" ] && return 1
 	PID= BASE=
 	i=0
 	while [ $i -lt $WAIT ]; do
@@ -53,6 +57,7 @@ find_lib() {
 		i=$((i + 1))
 		$B sleep 1
 	done
+	MISSING_LIB=$1
 	return 1
 }
 

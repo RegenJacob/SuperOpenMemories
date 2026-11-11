@@ -7,11 +7,10 @@
 #                  (run after powering on with HDMI connected, before any replug)
 #   otp.sh shot F  save one frame of the camera's HDMI output (capture card $VIDEO) to F
 #
-# Needs OpenMemories-Tweak running on the camera (root telnet :23, adb :5555).
+# Needs CAM=<camera-ip> with root telnet :23 and adb :5555 running on the camera.
 # Nothing is written to flash; a power cycle undoes the patch.
 set -euo pipefail
 
-CAM=${CAM:-10.0.10.107}
 WAIT=${WAIT:-4}
 POKE=/data/local/tmp/pokemem
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -25,6 +24,7 @@ VPTR_OFF=0x451748            # ActionOneTouchPlay vtable (0x451740) + 8, as stor
 # Run a command line over telnet and print only lines tagged "@@ ". The tag is
 # spelled '@''@' in the command so the echoed input line never matches.
 tn() (
+	: "${CAM:?set CAM=<camera-ip>}"
 	set +o pipefail  # nc may close before the writer finishes; that's not an error here
 	{ sleep 1; printf '%s\r\n' "$1"; sleep "${2:-$WAIT}"; printf 'exit\r\n'; sleep 1; } |
 		nc -w 5 "$CAM" 23 | tr -d '\r' | sed -n 's/^@@ //p'
@@ -33,6 +33,7 @@ tn() (
 # pokemem lives in /data, which survives power cycles; adb is only needed for the first push
 # (and adb drops out whenever the camera leaves the Tweak app, while telnet stays up).
 need_pokemem() {
+	: "${CAM:?set CAM=<camera-ip>}"
 	[ "$(tn "[ -x $POKE ] && echo '@''@ ok'" 2)" = ok ] && return
 	adb connect "$CAM:5555" >/dev/null 2>&1 || true
 	adb -s "$CAM:5555" push "$HERE/../build/apk/lib/armeabi/libpokemem.so" "$POKE" >/dev/null

@@ -20,8 +20,9 @@ import java.util.Map;
  * - "pkgsync": the first power-on after an app install re-broadcasts PACKAGE_ADDED (one per app)
  *   and Sony's PACKAGE_LIST_ADDED about 2 s in.
  * - "appmode": Sony's DAConnectionManagerService.BootCompleted when the app menu opens.
- * Memory patches persist in im.elf across power-off, so they only run on "pkgsync" (and from the
- * Boot tab); BOOT_COMPLETED never comes since power-on resumes a RAM snapshot.
+ * BOOT_COMPLETED never comes since power-on resumes a RAM snapshot. Memory patches persist in
+ * im.elf across power-off, but run boot.sh on every trigger anyway: it only writes when the bytes
+ * differ, and it re-patches an im.elf that restarted (e.g. after a battery pull).
  */
 public class BootReceiver extends BroadcastReceiver {
     /** Run once per burst of PACKAGE_ADDED broadcasts (debounced per reason). */
@@ -58,8 +59,7 @@ public class BootReceiver extends BroadcastReceiver {
             Config.saveEnvironment();
             run(reason, "power-on watcher", () -> Daemons.startWatcher(context, reason.equals("pkgsync")));
         }
-        if (reason.equals("pkgsync") || reason.equals("boot") || reason.equals("resume"))
-            run(reason, "patches", () -> Patches.runBootScript(context, reason));
+        run(reason, "patches", () -> Patches.runBootScript(context, reason));
     }
 
     private interface Action {

@@ -76,7 +76,6 @@ public class Backup {
     public static final Property MODEL_NAME = new Property(0x003e0005, 16);
     public static final Property SERIAL_NUMBER = new Property(0x00e70003, 4);
     public static final Property REC_LIMIT = new Property(0x003c0373, 3, 1);// h, m, s
-    public static final Property REC_LIMIT_4K = new Property(0x003c04b6, 2);
     public static final Property PAL_NTSC_SELECTOR = new Property(0x01070148, 1);
     public static final int NUM_LANGS = 35;
     public static final Property LANGUAGE = new Property(0x010d008f, NUM_LANGS, 1);

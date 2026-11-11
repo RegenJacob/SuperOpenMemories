@@ -1,5 +1,5 @@
 /*
- * libtweak.so: the app's only native code. Thin JNI wrappers around the camera's OSAL message
+ * libtweak.so: the app's only JNI code. Thin JNI wrappers around the camera's OSAL message
  * services; all tweak logic lives in Java (io.github.a6000.tweak.Native and its users).
  *
  * Message layouts are from OpenMemories-Platform (MIT, ma1co): api/shell.c, drivers/backup.c,

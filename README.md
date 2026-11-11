@@ -1,40 +1,66 @@
-# a6000 HDMI fix
+# a6000 Tweak
 
-On a Sony a6000 with firmware 3.21, starting HDMI output from live view throws the camera into playback ("No memory card. Cannot play."). This repo has a small fix that stops that.
+An Android app for the Sony a6000 (ILCE-6000). On firmware 3.21, starting HDMI output from live view throws the camera into playback ("No memory card. Cannot play."); this app stops that. It also includes the settings from [OpenMemories: Tweak](https://github.com/ma1co/OpenMemories-Tweak), so one app replaces both.
 
-## What it does
-The camera's UI sends itself a fake Playback button press when HDMI output starts. The fix skips that one step by changing 2 bytes in the running UI program's memory. It **never writes to the camera's firmware or flash**. A small app re-applies it automatically after every power-on.
+Unofficial and not affiliated with Sony. Use at your own risk.
+
+## Features
+- **HDMI fix**, on by default. The camera's UI sends itself a fake Playback button press when HDMI output starts. The app skips that one step by changing 2 bytes in the running UI program's memory after every power-on. It **never writes to the camera's firmware or flash**; turning it off restores the original bytes.
+- **Boot tab:** things to do at every power-on without opening the app: start Wi-Fi, telnet or ADB, and turn each memory patch on or off.
+- **Tweak's tabs:** Info, Video (recording limit), Region (all languages, PAL/NTSC selector), Protection, Developer (Wi-Fi, telnet, ADB).
+- **Logs tab:** power-on settings, what ran at the last power-on, and the app's own log.
+
+## Status (2026-11-10)
+Tested on one camera.
+- **Works:** install, launch, the Info, Region and Developer tabs, the HDMI patch at power-on, Wi-Fi at power-on.
+- **Not yet verified:** the bundled `adbd` (built from source), the Video/Region/Protection switches that write camera settings, telnet/ADB at power-on after a power cycle, and what happens after the battery is removed.
 
 ## Requirements
-- ILCE-6000 on firmware **3.21**. The fix checks this and does nothing on other versions.
-- [OpenMemories: Tweak](https://github.com/ma1co/OpenMemories-Tweak) installed. The fix uses it for root access.
+- ILCE-6000. The HDMI patch needs firmware **3.21**: it checks the bytes first and does nothing on other versions.
+- The settings tabs come from Tweak. Other models may work but are untested.
+
+## Build
+`make` → `build/a6000tweak.apk`.
+
+Needs the Android SDK (build-tools, a platform and NDK 26) in `$ANDROID_HOME` or `~/Android/Sdk`, a JDK, `arm-none-eabi-gcc` and `zip`. `make test` runs the host tests and needs [`uv`](https://docs.astral.sh/uv/).
+
+The first build creates `app/debug.keystore`. Keep it: an upgrade signed with a different key has to be uninstalled first.
 
 ## Install
-1. Build the app: `cd hdmifix && ./build.sh` (needs the Android SDK and `arm-none-eabi-gcc`).
-2. In Tweak, enable Wi-Fi and ADB, then connect: `adb connect <camera-ip>:5555`
-3. `adb install -r hdmifix/hdmifix.apk`
-4. Power-cycle the camera. That's it: no app needs to be opened.
+- **Over USB**, no other app needed: put the camera in MTP or mass-storage USB mode, then run `uv run --project host a6k install -f build/a6000tweak.apk`.
+- **Over Wi-Fi**, with ADB already running on the camera: `make install CAM=<camera-ip>`.
 
-To apply it immediately or see its log, open **HDMI Fix** from the camera's application menu.
+If HDMI Fix or OpenMemories-Tweak is installed, uninstall it first so two apps don't manage the same things. Settings made with Tweak stay, because they live in the camera's own settings store.
 
 ## Uninstall
-`adb uninstall io.github.a6000.hdmifix`, then power-cycle. The camera is back to stock.
+`adb uninstall io.github.a6000.tweak`, then power-cycle. The HDMI patch is gone after the next power-on.
+
+## ⚠ Security
+Telnet is a **root shell with no password** on port 23, and ADB on port 5555 has no authentication. Anyone on the same Wi-Fi network can take over the camera while they run. Only turn them on (especially at every power-on) on networks you trust.
 
 ## Known limits
 - If HDMI starts in the first ~2 seconds after power-on, that first time may still jump to playback.
-- Only tested on one camera.
+- Not tested after removing the battery. If the camera jumps to playback afterwards, open the application menu once, or press **Run power-on actions now** on the Boot tab.
+- Tweak's protection fallback for Japanese-only (J1) cameras is not ported.
 
-## a6000 Tweak (in testing)
-`app/` is a successor that replaces both HDMI Fix and OpenMemories-Tweak with one app. It is built from source here, with no prebuilt binaries. **It has not been tested on a camera yet**; until it has, use HDMI Fix above.
+## HDMI Fix (minimal alternative)
+`hdmifix/` is the original single-purpose app: only the HDMI patch, nothing else. It was verified with an HDMI capture card (cold power-on, no app opened, start capture → stays in live view).
 
-- Tweak's settings: recording limit, all languages, PAL/NTSC selector, protection, Wi-Fi/telnet/ADB.
-- A **Boot** tab for things to do at every power-on without opening the app: start Wi-Fi, telnet or ADB, and memory patches like the HDMI fix. Each patch is on by default where noted and can be turned off without a power cycle.
-- Build: `make` → `build/a6000tweak.apk` (Android SDK with NDK 26, `arm-none-eabi-gcc`). `make test` runs the host tests (needs `uv`).
-- Install over USB with no other app needed: `uv run --project host a6k install -f build/a6000tweak.apk`. Or over Wi-Fi: `make install CAM=<camera-ip>`.
-- Uninstall HDMI Fix and Tweak first. Tweak's settings live in the camera's settings store, so they stay.
+1. Build: `cd hdmifix && ./build.sh` → `hdmifix/hdmifix.apk` (Android SDK and `arm-none-eabi-gcc`).
+2. Install over USB with `uv run --project host a6k install -f hdmifix/hdmifix.apk`, or with `adb install -r hdmifix/hdmifix.apk` if ADB is running (for example from OpenMemories-Tweak).
+3. Power-cycle the camera. No app needs to be opened. To apply it immediately or see its log, open **HDMI Fix** from the application menu.
 
-`host/` holds `a6k`, the host-side tools: the USB app installer and updater shell from Sony-PMCA-RE, plus dev commands. See `host/README.md`.
+Uninstall: `adb uninstall io.github.a6000.hdmifix`, then power-cycle.
 
-Based on [OpenMemories-Tweak](https://github.com/ma1co/OpenMemories-Tweak), [OpenMemories-Platform](https://github.com/ma1co/OpenMemories-Platform) and [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (MIT, ma1co), and AOSP adbd (Apache-2.0). Notices are in `third_party/LICENSES/`.
+It bundles an unmodified prebuilt `libtweak.so` from OpenMemories-Tweak for root access; see `hdmifix/prebuilt/README.md`.
 
-Use at your own risk. Technical details are in `CLAUDE.md`.
+## Host tools
+`host/` holds `a6k`: the USB app installer and updater shell from Sony-PMCA-RE, plus development commands. See [`host/README.md`](host/README.md).
+
+## How it works
+Event 84 in the UI's "AlwaysExec" map runs `DefRootView::ActionOneTouchPlay`, which injects a Playback key the first time the output becomes HDMI. The patch turns the branch guarding that injection into an unconditional jump. Details, firmware notes and camera internals: [`docs/technical.md`](docs/technical.md).
+
+## Credits and licenses
+This repo is MIT licensed; see [`LICENSE`](LICENSE).
+
+Based on [OpenMemories-Tweak](https://github.com/ma1co/OpenMemories-Tweak), [OpenMemories-Platform](https://github.com/ma1co/OpenMemories-Platform) and [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (MIT, ma1co), and AOSP adbd (Apache-2.0). Their notices are in [`third_party/LICENSES/`](third_party/LICENSES/).
