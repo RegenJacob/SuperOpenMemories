@@ -1,0 +1,35 @@
+[project]
+name = "a6k"
+version = "0.1.0"
+description = "Host tools for the Sony ILCE-6000: USB app install/updater shell (from Sony-PMCA-RE) and dev commands"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "asn1crypto",
+    "certifi",
+    "pycryptodomex",
+    "pyusb",
+    "tlslite-ng",
+]
+
+[project.scripts]
+a6k = "a6k.cli:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/a6k"]
+
+[tool.ruff]
+line-length = 120
+# Vendored Sony-PMCA-RE keeps its upstream style (1-space indent, star imports).
+extend-exclude = ["src/a6k/pmca"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

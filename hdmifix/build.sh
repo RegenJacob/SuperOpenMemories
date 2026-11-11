@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build hdmifix.apk (Android 2.3 / API 10, v1-signed) with the plain SDK tools, no Gradle.
 # Inputs besides the sources:
-#   ../patch/pokemem.c     built here into a freestanding ARM binary (needs arm-none-eabi-gcc)
+#   ../native/pokemem.c     built here into a freestanding ARM binary (needs arm-none-eabi-gcc)
 #   prebuilt/libtweak.so   from the installed OpenMemories-Tweak apk (provides Shell.nativeExec)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,7 +13,7 @@ OUT=build
 rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/armeabi"
 
 arm-none-eabi-gcc -march=armv7-a -marm -Os -nostdlib -static -ffreestanding -fno-builtin -e _start \
-	-Wl,--build-id=none -o ../patch/pokemem ../patch/pokemem.c
+	-Wl,--build-id=none -o build/pokemem ../native/pokemem.c
 
 javac -nowarn --release 11 -cp "$JAR" -d "$OUT/classes" $(find src -name '*.java')
 "$BT/d8" --min-api 10 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
@@ -22,7 +22,7 @@ javac -nowarn --release 11 -cp "$JAR" -d "$OUT/classes" $(find src -name '*.java
 
 cp "$OUT/dex/classes.dex" "$OUT/apk/"
 cp prebuilt/libtweak.so "$OUT/apk/lib/armeabi/libtweak.so"
-cp ../patch/pokemem "$OUT/apk/lib/armeabi/libpokemem.so"
+cp build/pokemem "$OUT/apk/lib/armeabi/libpokemem.so"
 cp otp_boot.sh "$OUT/apk/lib/armeabi/libotpboot.so"
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$OUT/apk" && zip -q -r ../unsigned.apk classes.dex lib)

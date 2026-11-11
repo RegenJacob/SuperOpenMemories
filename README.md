@@ -24,4 +24,17 @@ To apply it immediately or see its log, open **HDMI Fix** from the camera's appl
 - If HDMI starts in the first ~2 seconds after power-on, that first time may still jump to playback.
 - Only tested on one camera.
 
+## a6000 Tweak (in testing)
+`app/` is a successor that replaces both HDMI Fix and OpenMemories-Tweak with one app. It is built from source here, with no prebuilt binaries. **It has not been tested on a camera yet**; until it has, use HDMI Fix above.
+
+- Tweak's settings: recording limit, all languages, PAL/NTSC selector, protection, Wi-Fi/telnet/ADB.
+- A **Boot** tab for things to do at every power-on without opening the app: start Wi-Fi, telnet or ADB, and memory patches like the HDMI fix. Each patch is on by default where noted and can be turned off without a power cycle.
+- Build: `make` → `build/a6000tweak.apk` (Android SDK with NDK 26, `arm-none-eabi-gcc`). `make test` runs the host tests (needs `uv`).
+- Install over USB with no other app needed: `uv run --project host a6k install -f build/a6000tweak.apk`. Or over Wi-Fi: `make install CAM=<camera-ip>`.
+- Uninstall HDMI Fix and Tweak first. Tweak's settings live in the camera's settings store, so they stay.
+
+`host/` holds `a6k`, the host-side tools: the USB app installer and updater shell from Sony-PMCA-RE, plus dev commands. See `host/README.md`.
+
+Based on [OpenMemories-Tweak](https://github.com/ma1co/OpenMemories-Tweak), [OpenMemories-Platform](https://github.com/ma1co/OpenMemories-Platform) and [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (MIT, ma1co), and AOSP adbd (Apache-2.0). Notices are in `third_party/LICENSES/`.
+
 Use at your own risk. Technical details are in `CLAUDE.md`.

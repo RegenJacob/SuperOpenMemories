@@ -3,17 +3,27 @@
 ## Goal and status
 On fw 3.21 the camera jumps from live view to playback ("No memory card. Cannot play.") whenever HDMI output starts. **Fixed, persistent, no flash changes**: the `hdmifix` Android app re-applies a 2-byte patch to the running UI process after every power-on. Verified 2026-11-10 with an HDMI capture card: cold power-on, no app opened, start capture → stays in live view.
 
+**In progress (2026-11-10): `app/` replaces hdmifix and OpenMemories-Tweak.** It is one app (`io.github.a6000.tweak`) with Tweak's features plus power-on actions: Wi-Fi/telnet/ADB flags and memory patches from `app/patches/`. 2026-11-10: installed on the camera next to hdmifix and upstream Tweak. It launches; the Info, Region and Developer tabs and the boot patch work. Not yet checked: our `adbd`, the Wi-Fi/telnet/ADB power-on flags after a power cycle, and the backup write paths (Video/Region/Protection switches). Keep `hdmifix/` until those pass. Plan: `~/.claude/plans/i-want-to-port-melodic-puddle.md`.
+
 Open items:
 - If HDMI starts within the first ~2 s after power-on, the patch may not be in place yet.
+- Camera canary for the new native code (our `libtweak.so`, `libadbd.so`), then the full checklist in the plan.
+- Not ported: Tweak's root protection fallback for Japanese-only (J1) cameras; PMCA-RE's GitHub app list and Sony market client.
 
 ## Layout
 | Path | What |
 |---|---|
+| `Makefile` | `make` → `build/a6000tweak.apk`; `install`, `test`, `lint`, `ci`, `stubs` |
+| `app/` | The app. Java in `src/`, JNI in `jni/tweak.c`, root power-on script `root/boot.sh`, patch definitions `patches/*.patch` |
+| `native/pokemem.c` | Freestanding ARM tool: dump / verified write / scan another process's memory via `/proc/PID/mem` |
+| `native/stubs/*.syms`, `mkstubs.py` | Export lists of the camera's Android libc/libcutils/libosal_uipc; the build links against stubs made from them |
+| `native/compat.h`, `crt0.S` | Restore Android 2.3 bionic behaviour that NDK 26 headers/crt dropped |
+| `native/adbd/` | Vendored AOSP 2.3 adbd sources (Apache-2.0) |
+| `host/` | Python package `a6k` (uv): vendored Sony-PMCA-RE USB tools + `a6k cam` (replaces `patch/otp.sh`) + tests |
+| `third_party/LICENSES/` | Upstream license notices |
 | `patch/patch_onetouchplay.py` | Patches a v3.21 `viewUnified2.so` file (sha256-checked) |
-| `patch/pokemem.c` | Freestanding ARM tool: dump / verified write / scan another process's memory via `/proc/PID/mem` |
-| `patch/otp.sh` | Host script over telnet: `check`, `apply`, `diag` (OneTouchPlay fired-flag), `shot FILE` (capture-card frame) |
-| `hdmifix/` | Android 2.3 app that applies the patch on every power-on. `./build.sh` → `hdmifix.apk` |
-| `hdmifix/prebuilt/libtweak.so` | From OpenMemories-Tweak (MIT), pulled off the camera. Provides root `Shell.nativeExec` |
+| `patch/otp.sh` | Old host script over telnet; superseded by `a6k cam` |
+| `hdmifix/` | Old single-purpose app (prebuilt upstream `libtweak.so`); superseded by `app/` once camera-tested |
 | `fw_unpacked/` (ignored) | Decrypted/unpacked 3.21 firmware |
 | `repos/` (ignored) | Reference repos: a6000-fw-decomp (nicolvus), sony-a6000-re, sony-a6000-firmware-research, Sony-PMCA-RE, OpenMemories-Tweak |
 | `Update_ILCE6000V321.exe` etc. (ignored) | Sony updaters (6300/6500 kept for the TODO idea) |
@@ -46,16 +56,26 @@ Open items:
   - The hardware decompressor is stricter than software decoders: a bad recompress bricked their 3.25.
   - Recovery when the UI dies = open the camera, solder to SWD pads R4911/R4912, boot the nflasha1 updater.
 
+## Hardware
+Source: https://openmemories.readthedocs.io/hardware.html
+- **SoC:** CXD90014 "Musashi" (BIONZ X, 4× Cortex-A5). It runs Linux and µITRON, and has an on-chip SA DSP that runs "sabin" programs. The same SoC is in the ILCE-7, RX100M3 and ILCE-6500.
+- **Power IC:** "Darwin" MB9AF004BGL (Cortex-M3). It boots the SoC and runs the RTC.
+- **DFE:** "Regulus" CXD90027 (ARM core inside, firmware in `dfe.bin`).
+- DRAM and NAND are stacked on the SoC as one package (PoP).
+
 ## Camera runtime facts
 - **UI process:** `im.elf` (root). It was pid 148 with `viewUnified2.so` at `0x1667c000` on every boot so far, but always look it up in `/proc/*/maps`.
 - **Access:** only while OpenMemories-Tweak's network is on: telnet `:23` (root busybox 1.13 ash) and adb `:5555` (uid shell). It does not survive a power cycle.
-  - busybox: call applets as `busybox X` (bare `md5sum`/`head` are missing). No `awk`, no `dd conv=notrunc`. Use `pokemem` for memory writes.
+  - busybox 1.13.4: call applets as `busybox X`. It has **no `head`, `tr`, `awk` or `ps`** (full list in `host/tests/test_boot_sh.py`, which enforces it for `boot.sh`). No `dd conv=notrunc`. Use `pokemem` for memory writes.
 - **Power-on resumes a RAM snapshot.** Android is not booted: `SyncAndroidService :Resume`, same pids. So **BOOT_COMPLETED never fires**.
-  - `/data/data` is a RAM disk. PackageManager re-registers every app from flash ("syncAppsFromFilesystemToRam") and re-broadcasts `PACKAGE_ADDED` per app plus Sony's `PackageManagerService.intent.action.ACTION_PACKAGE_LIST_ADDED`, about 1.9 s after power-on. hdmifix listens for these.
+  - `/data/data` is a RAM disk (so SharedPreferences are lost). PackageManager re-registers every app from flash ("syncAppsFromFilesystemToRam") and re-broadcasts `PACKAGE_ADDED` per app plus Sony's `PackageManagerService.intent.action.ACTION_PACKAGE_LIST_ADDED`, about 1.9 s after power-on. hdmifix and the new app's `BootReceiver` listen for these.
   - **Don't** `am broadcast` that list action by hand: it hung adb and dropped the camera off Wi-Fi.
-- **Root from an app:** `com.github.ma1co.openmemories.tweak.Shell.nativeExec(cmd)` in `libtweak.so` runs `cmd` as root outside the chroot (Sony `shell_exec_async`). The class/package name must match the JNI symbol.
+- **An app process dying** (crash, illegal instruction) drops the camera back to live view and turns Wi-Fi off, so adb/telnet vanish. It looks like a camera reset but isn't.
+- **Logging across a crash:** start logcat as root over telnet with HUP ignored (`( trap '' HUP; exec busybox chroot /android /system/bin/logcat -f /data/local/tmp/X ) &`) plus a `busybox sync` loop. `adb shell … &` dies with the session. For native code, `make TRACE=1` makes `libtweak.so` append fsync'd steps to `/sdcard/A6KTRACE.TXT`.
+- **Root commands seem to run one at a time:** a slow `shell_exec_async` command blocks every app's later ones (Tweak's switches then hit "waitFor timed out"). Background anything slow.
+- **Root from an app:** Sony's `shell_exec_async` sends an OSAL message (`0x94020A`, payload `0x940005` + command, ≤255 bytes) to a root daemon that runs the command outside the chroot. It is fire-and-forget. Backup.bin access uses OSAL messages too (`0x3E014D` backup, `0x3E0166` backup_senser). Layouts are from OpenMemories-Platform; our C version is `app/jni/tweak.c`.
   - App libs as root sees them: `/android/data/lib/<pkg>/lib/`. `/data/data/<pkg>/lib` is a chroot-only symlink.
-  - hdmifix log: `/data/local/tmp/hdmifix.log` (`/android/data/local/tmp/…` from root).
+  - New app data: `/android/data/local/a6000tweak/` (`boot.conf`, `boot.log`, `status`). `boot.conf` is written via root shells. `boot.log` is shared: `boot.sh` (root) and the app's `BootReceiver` both append, and the app's Logs tab shows it. hdmifix log: `/android/data/local/tmp/hdmifix.log`.
 
 ## Testing with the HDMI capture card
 - `/dev/video0` (UVC, MJPEG 1080p). The camera sees "HDMI connected" **when a host starts streaming**, not when the cable goes in.
@@ -65,12 +85,20 @@ Open items:
 - **Repro:** live view → `ffmpeg -f v4l2 -input_format mjpeg -video_size 1920x1080 -i /dev/video0 -t 20 -vf fps=1 f_%02d.jpg`.
 
 ## Build and deploy
-- `hdmifix/build.sh`: javac → d8 `--min-api 10` → aapt2 → zip libs (`libpokemem.so`, `libotpboot.so` = `otp_boot.sh`, `libtweak.so`) → zipalign → apksigner **v1 only**. Needs `~/Android/Sdk` and `arm-none-eabi-gcc`.
-- Install: `adb -s 10.0.10.107:5555 install -r hdmifix/hdmifix.apk`. Uninstall: `adb uninstall io.github.a6000.hdmifix`.
-- Keep `hdmifix/debug.keystore`: upgrades must be signed with the same key.
+- `make`: aapt2 (res + R.java) → javac → d8 `--min-api 10` → zip with `lib/armeabi/` (`libtweak.so`, `libadbd.so`, `libpokemem.so`, `libboot.so` = `boot.sh`, `libpatches.so` = all `.patch` files) → zipalign → apksigner **v1 only**. Needs `~/Android/Sdk` (build-tools, a platform, NDK 26), `arm-none-eabi-gcc`, and `uv` for tests.
+- **Camera native code:** NDK clang with `--target=armv7a-linux-androideabi9 -mfloat-abi=soft -mfpu=none`, `-nostdlib`, linked against `build/stubs/*.so` generated from `native/stubs/*.syms`. Any symbol the camera's 2.3 bionic lacks is a link error.
+  - **No NEON/VFP:** the NDK's armv7a default emits NEON even for inlined `memset`, and it kills the app on the camera. Check with `llvm-objdump -d` that our `.so` files contain no `v*` instructions.
+  - Executables must be non-PIE (`-no-pie`), with `native/crt0.S` as the entry point (Gingerbread's `__libc_init` structors differ).
+  - Shared libs use `--hash-style=sysv --no-rosegment -z norelro`.
+  - `native/compat.h` (force-included) maps `signal`→`bsd_signal` and the plain `FD_*` macros.
+  - adbd links the camera's own `libcutils.so`.
+- Install: `make install` (`CAM=ip`). On a fresh camera use USB: `uv run --project host a6k install -f build/a6000tweak.apk`. Uninstall: `adb uninstall io.github.a6000.tweak`.
+- Keep `app/debug.keystore` (and `hdmifix/debug.keystore`): upgrades must be signed with the same key.
+- Adding a memory patch = a new `app/patches/<name>.patch` (format documented in `hdmi_onetouchplay.patch`). `boot.sh` applies or reverts it per `boot.conf`, and the Boot tab lists it automatically.
 
 ## Environment gotchas
 - Bare `python3` is a headroom shim that can fail silently. Use `/usr/bin/python3` (`-I` for firmware data).
 - The rtk hook mangles long objdump output. Use `rtk proxy arm-none-eabi-objdump -M force-thumb …`.
 - REA: only Hopper is configured. Set `hopper.startup_timeout_ms` ≈ 900000 for 5 MB ARM libs; the cold analysis takes ~4 min.
-- Editor clang diagnostics on `pokemem.c` (r0/r7 register names) are host-only noise; it builds with arm-none-eabi-gcc.
+- Editor clang diagnostics on `pokemem.c` (r0/r7 register names) and `tweak.c` (`jni.h` not found) are host-only noise; the Makefile builds them.
+- The rtk hook can swallow output or silently drop `cd` in `cd X && …` chains. Use absolute paths, `/usr/bin/grep`, or `rtk proxy`.

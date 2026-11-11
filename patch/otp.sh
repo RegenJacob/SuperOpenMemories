@@ -35,7 +35,7 @@ tn() (
 need_pokemem() {
 	[ "$(tn "[ -x $POKE ] && echo '@''@ ok'" 2)" = ok ] && return
 	adb connect "$CAM:5555" >/dev/null 2>&1 || true
-	adb -s "$CAM:5555" push "$HERE/pokemem" "$POKE" >/dev/null
+	adb -s "$CAM:5555" push "$HERE/../build/apk/lib/armeabi/libpokemem.so" "$POKE" >/dev/null
 	adb -s "$CAM:5555" shell "chmod 755 $POKE"
 }
 

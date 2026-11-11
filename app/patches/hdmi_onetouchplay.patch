@@ -1,0 +1,19 @@
+# DefRootView::ActionOneTouchPlay (ILCE-6000 v3.21 /usr/lib/viewUnified2.so @0x179120) injects a
+# fake Playback key the first time output becomes HDMI, which throws live view into playback
+# ("No memory card. Cannot play."). Skip only the injection: cbnz r3 -> b 0x17914e.
+#
+# Format (also read by root/boot.sh, so keep it to plain key=value lines):
+#   name     config key suffix (patch_<name> in boot.conf); [a-z0-9_]
+#   title    shown in the app's Boot tab
+#   default  1 = on unless the user turns it off
+#   lib      executable mapping to patch, matched against /proc/*/maps (first process wins)
+#   off      offset of the bytes from the start of lib's r-xp mapping
+#   stock    bytes expected there on the supported firmware; anything else is left alone
+#   patched  replacement, same length
+name=hdmi_onetouchplay
+title=HDMI: stay in live view (v3.21)
+default=1
+lib=/usr/lib/viewUnified2.so
+off=0x17912C
+stock=237a73b9fff7baff
+patched=237a0ee0fff7baff

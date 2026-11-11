@@ -1,0 +1,1 @@
+Unmodified `adbd` sources from AOSP `platform/system/core` @ `838a24ac` (Android 2.3 era, Apache-2.0, see `NOTICE`), the same commit OpenMemories-Tweak builds. Only the files the build needs are kept. The top-level Makefile builds them against `native/stubs`, linking the camera's own `libcutils.so` for properties and sockets.

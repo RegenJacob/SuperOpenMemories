@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.a6000.tweak"
+    android:versionCode="1"
+    android:versionName="0.1">
+
+    <uses-sdk android:minSdkVersion="10" android:targetSdkVersion="10" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application android:label="@string/app_name" android:icon="@android:drawable/ic_menu_compass">
+        <activity android:name=".MainActivity" android:theme="@android:style/Theme.Black.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".InfoActivity" android:theme="@style/BaseTheme" />
+        <activity android:name=".VideoActivity" android:theme="@style/BaseTheme" />
+        <activity android:name=".RegionActivity" android:theme="@style/BaseTheme" />
+        <activity android:name=".ProtectionActivity" android:theme="@style/BaseTheme" />
+        <activity android:name=".DeveloperActivity" android:theme="@style/BaseTheme" />
+        <activity android:name=".BootActivity" android:theme="@style/BaseTheme" />
+        <activity android:name=".LogsActivity" android:theme="@android:style/Theme.Black.NoTitleBar" />
+
+        <receiver android:name=".DisableWiFiOnSuspend">
+            <intent-filter>
+                <action android:name="com.android.server.SyncAndroidService.SUSPEND"/>
+                <category android:name="com.android.server.SyncAndroidService.SUSPEND"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- Power-on resumes a RAM snapshot of Android, so BOOT_COMPLETED never comes. On each
+             resume PackageManager re-registers every app from flash and re-broadcasts these. -->
+        <receiver android:name=".BootReceiver">
+            <intent-filter>
+                <action android:name="PackageManagerService.intent.action.ACTION_PACKAGE_LIST_ADDED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.android.server.SyncAndroidService.RESUME" />
+                <category android:name="com.android.server.SyncAndroidService.RESUME" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

@@ -1,0 +1,24 @@
+# Optional check: the same `make ci` you run locally. Never talks to a camera.
+name: build
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: build-tools;36.0.0 platforms;android-36 ndk;26.1.10909125
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi busybox
+      # A throwaway signing key is generated; installs over a locally built apk need an uninstall.
+      - run: make ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a6000tweak
+          path: build/a6000tweak.apk

@@ -1,17 +1,32 @@
 .claude/
 .serena
+
+# Misc dirs
 repos/
 fw_unpacked/
+
+# Android
 *.apk
 *.dex
+
+# C
+*.o
+*.ko
 
 # Sony firmware updaters and anything derived from Sony binaries (not redistributable)
 *.exe
 patch/viewUnified2.patched.so
 
 # Build outputs
+build/
 hdmifix/build/
 patch/pokemem
 
-# Local signing key for hdmifix.apk (keep a backup: reinstalling with a new key needs an uninstall first)
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Local signing keys (keep a backup: reinstalling with a new key needs an uninstall first)
 hdmifix/debug.keystore
+app/debug.keystore
