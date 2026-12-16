@@ -92,7 +92,7 @@ $(B)/apk/lib/armeabi/libpokemem.so: native/pokemem.c
 
 $(MM_BUILD)/payload.bin: native/mods_menu/payload/build.sh native/mods_menu/payload/mods_menu.c \
 		native/mods_menu/payload/mods_menu.h native/mods_menu/payload/payload.ld \
-		native/mods_menu/payload/look_logc3.inc
+		native/mods_menu/payload/look_logc3.inc native/mods_menu/payload/look_slog2.inc
 	sh native/mods_menu/payload/build.sh $(TC) $(MM_BUILD)
 
 $(MM_BUILD)/payload_offsets.h: $(MM_BUILD)/payload.bin

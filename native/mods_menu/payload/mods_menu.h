@@ -9,6 +9,7 @@
 #define MM_LOOK_MAGIC 0x4b4f4f4cu
 #define MM_VALUE_LOGC3 0u
 #define MM_VALUE_OFF 1u
+#define MM_VALUE_SLOG2 2u
 
 struct mm_state {
     uint32_t magic;

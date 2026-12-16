@@ -186,6 +186,7 @@ public class AlphaPrismLook {
             return "Installing...";
         if (!supported)
             return message;
-        return installed ? "Installed in RAM · full reboot to remove" : "Native Sony MENU · Look (Off / LogC3)";
+        return installed ? "Installed in RAM · full reboot to remove" :
+                "Native Sony MENU · Look (Off / LogC3 / S-Log2)";
     }
 }

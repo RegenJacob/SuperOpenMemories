@@ -25,6 +25,9 @@ static const char devmem_path[] __attribute__((used)) = "/dev/mem";
 static const uint32_t logc3_gamma[96] __attribute__((used)) = {
 #include "look_logc3.inc"
 };
+static const uint32_t slog2_gamma[96] __attribute__((used)) = {
+#include "look_slog2.inc"
+};
 static const int32_t awg3_coefficients[9] __attribute__((used)) = {
     10344, 4437, 1604, 603, 12993, 2788, 285, 2438, 13662
 };
@@ -187,6 +190,27 @@ static int apply_logc3(long fd, volatile uint32_t *gamma, volatile uint32_t *mat
     return 0;
 }
 
+static int apply_slog2(long fd, volatile uint32_t *gamma, volatile struct mm_state *state)
+{
+    volatile struct mm_look *look = (volatile struct mm_look *)(uintptr_t)state->look_addr;
+    const uint32_t *gamma_curve;
+    asm volatile("adr %0, slog2_gamma" : "=r"(gamma_curve));
+    uint32_t gamma_writer, matrix_writer;
+    if (physical_read(fd, GAMMA_WRITER, &gamma_writer) < 0 ||
+        physical_read(fd, MATRIX_WRITER, &matrix_writer) < 0 ||
+        gamma_writer != GAMMA_ORIGINAL || matrix_writer != MATRIX_ORIGINAL)
+        return 2;
+    if (physical_write(fd, GAMMA_WRITER, GAMMA_RETURN) < 0)
+        return 3;
+    look->froze_gamma = 1;
+    for (int i = 0; i < 96; i++)
+        look->saved_gamma[i] = gamma[i];
+    for (int i = 0; i < 96; i++)
+        gamma[i] = gamma_curve[i];
+    look->applied = MM_VALUE_SLOG2;
+    return 0;
+}
+
 static uint32_t set_look(uint32_t value)
 {
     volatile struct mm_state *state = context();
@@ -194,7 +218,7 @@ static uint32_t set_look(uint32_t value)
     const char *path;
     asm volatile("adr %0, devmem_path" : "=r"(path));
     look->calls++;
-    if (value != MM_VALUE_OFF && value != MM_VALUE_LOGC3) {
+    if (value != MM_VALUE_OFF && value != MM_VALUE_LOGC3 && value != MM_VALUE_SLOG2) {
         look->error = 6;
         return look->applied;
     }
@@ -221,8 +245,12 @@ static uint32_t set_look(uint32_t value)
         volatile uint32_t *matrix = (volatile uint32_t *)(uintptr_t)(mapped + ISP_MATRIX);
         int restore_error = restore_look(fd, gamma, matrix, look);
         look->error = restore_error ? 5 : 0;
-        if (!restore_error && value == MM_VALUE_LOGC3)
-            look->error = (uint32_t)apply_logc3(fd, gamma, matrix, state);
+        if (!restore_error) {
+            if (value == MM_VALUE_LOGC3)
+                look->error = (uint32_t)apply_logc3(fd, gamma, matrix, state);
+            else if (value == MM_VALUE_SLOG2)
+                look->error = (uint32_t)apply_slog2(fd, gamma, state);
+        }
         (void)syscall5(SYS_munmap, mapped, 0x1000, 0, 0, 0);
     }
     (void)syscall5(SYS_close, sync_fd, 0, 0, 0, 0);

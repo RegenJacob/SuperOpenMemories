@@ -67,8 +67,18 @@ def test_payload_context_relocation_at_two_synthetic_layouts():
     assert {
         symbols['devmem_path'],
         symbols['logc3_gamma'],
+        symbols['slog2_gamma'],
         symbols['awg3_coefficients'],
     } <= adr_targets
+    slog2_source = (REPO / 'native/mods_menu/payload/look_slog2.inc').read_text()
+    slog2_values = [
+        int(value)
+        for value in re.findall(r'\d+', re.sub(r'/\*.*?\*/', '', slog2_source, flags=re.DOTALL))
+    ]
+    assert len(slog2_values) == 96
+    assert all(0 <= value <= 1023 for value in slog2_values)
+    assert slog2_values == sorted(slog2_values)
+    assert (slog2_values[0], slog2_values[-1]) == (106, 852)
     context_offset = offsets['MM_CONTEXT_PTR_OFF']
     handlers = (
         offsets['MM_GET_VALUE_OFF'],

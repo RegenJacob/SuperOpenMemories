@@ -3,9 +3,18 @@
 
 #include <stdint.h>
 
-#define MM_MENU_PAGE_KIDS_OFF 0x80u
+#define MM_MENU_LOOK_KIDS_OFF 0xa0u
+#define MM_MENU_PAGE_KIDS_OFF 0xacu
 #define MM_MENU_NODE_BYTES 0x28u
-#define MM_MENU_BLOB_SIZE 0x160u
+#define MM_MENU_ROW_DESC_OFF 0xc0u
+#define MM_MENU_ROW_PROPS_OFF 0xc8u
+#define MM_MENU_OFF_DESC_OFF 0xf8u
+#define MM_MENU_OFF_PROPS_OFF 0x100u
+#define MM_MENU_LOGC3_DESC_OFF 0x13cu
+#define MM_MENU_LOGC3_PROPS_OFF 0x144u
+#define MM_MENU_SLOG2_DESC_OFF 0x180u
+#define MM_MENU_SLOG2_PROPS_OFF 0x188u
+#define MM_MENU_BLOB_SIZE 0x1c4u
 
 struct mm_menu_node {
     uint32_t vptr;
@@ -65,18 +74,20 @@ static int mm_menu_build_nodes(unsigned char *blob, unsigned capacity, uint32_t 
                                uint32_t vptr, uint32_t page_count,
                                const uint32_t *page_entries, unsigned *size)
 {
-    const unsigned row_desc = 0xa0, row_props = 0xa8;
-    const unsigned off_desc = 0xd8, off_props = 0xe0;
-    const unsigned logc3_desc = 0x11c, logc3_props = 0x124;
+    const unsigned row_desc = MM_MENU_ROW_DESC_OFF, row_props = MM_MENU_ROW_PROPS_OFF;
+    const unsigned off_desc = MM_MENU_OFF_DESC_OFF, off_props = MM_MENU_OFF_PROPS_OFF;
+    const unsigned logc3_desc = MM_MENU_LOGC3_DESC_OFF, logc3_props = MM_MENU_LOGC3_PROPS_OFF;
+    const unsigned slog2_desc = MM_MENU_SLOG2_DESC_OFF, slog2_props = MM_MENU_SLOG2_PROPS_OFF;
     if (page_count == 0 || page_count > 4 || capacity < MM_MENU_BLOB_SIZE)
         return 0;
     for (unsigned i = 0; i < capacity; i++)
         blob[i] = 0;
-    mm_menu_make_node(blob, 0, vptr, base + 0x78, 2, base + row_desc);
+    mm_menu_make_node(blob, 0, vptr, base + MM_MENU_LOOK_KIDS_OFF, 3, base + row_desc);
     mm_menu_make_node(blob, MM_MENU_NODE_BYTES, vptr, 0, 0, base + off_desc);
     mm_menu_make_node(blob, MM_MENU_NODE_BYTES * 2, vptr, 0, 0, base + logc3_desc);
-    mm_menu_put_u32(blob, 0x78, base + MM_MENU_NODE_BYTES);
-    mm_menu_put_u32(blob, 0x7c, base + MM_MENU_NODE_BYTES * 2);
+    mm_menu_make_node(blob, MM_MENU_NODE_BYTES * 3, vptr, 0, 0, base + slog2_desc);
+    for (unsigned i = 0; i < 3; i++)
+        mm_menu_put_u32(blob, MM_MENU_LOOK_KIDS_OFF + i * 4, base + MM_MENU_NODE_BYTES * (i + 1));
     for (uint32_t i = 0; i < page_count; i++)
         mm_menu_put_u32(blob, MM_MENU_PAGE_KIDS_OFF + i * 4, page_entries[i]);
     mm_menu_put_u32(blob, MM_MENU_PAGE_KIDS_OFF + page_count * 4, base);
@@ -98,6 +109,12 @@ static int mm_menu_build_nodes(unsigned char *blob, unsigned capacity, uint32_t 
     mm_menu_make_property(blob, logc3_props + 24, 0x0c, 1, 2);
     mm_menu_make_property(blob, logc3_props + 36, 0x0f, 1, 0);
     mm_menu_make_property(blob, logc3_props + 48, 0x10, 1, 0);
+    mm_menu_make_list(blob, slog2_desc, base, slog2_props, 5);
+    mm_menu_make_property(blob, slog2_props, 0, 0, 0x0204f6cf);
+    mm_menu_make_property(blob, slog2_props + 12, 0x0b, 1, 0);
+    mm_menu_make_property(blob, slog2_props + 24, 0x0c, 1, 2);
+    mm_menu_make_property(blob, slog2_props + 36, 0x0f, 1, 2);
+    mm_menu_make_property(blob, slog2_props + 48, 0x10, 1, 2);
     *size = MM_MENU_BLOB_SIZE;
     return 1;
 }

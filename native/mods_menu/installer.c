@@ -41,6 +41,7 @@
 #define PAGE_KIDS_OFF MM_MENU_PAGE_KIDS_OFF
 #define STRING_LOOK_ID 0x04f18cu
 #define STRING_LOGC3_ID 0x04f20bu
+#define STRING_SLOG2_ID 0x04f6cfu
 #define STRING_RECORD_MARKER 0x1eu
 
 #define STATUS_PATH_PREFIX "/android/data/local/a6000tweak/alphaprism.status."
@@ -1068,10 +1069,10 @@ static int check_stock_properties(struct camera_layout *camera, uint32_t offset,
 static int validate_installed_nodes(struct camera_layout *camera, uint32_t nodes,
                                     const struct mm_state *state, const struct mm_menu_node *page)
 {
-    struct mm_menu_node row, off, logc3;
-    struct mm_menu_property_list row_list, off_list, logc3_list;
-    struct mm_menu_property row_props[4], off_props[5], logc3_props[5];
-    uint32_t expected_entries[5], original_entries[4], option_kids[2];
+    struct mm_menu_node row, off, logc3, slog2;
+    struct mm_menu_property_list row_list, off_list, logc3_list, slog2_list;
+    struct mm_menu_property row_props[4], off_props[5], logc3_props[5], slog2_props[5];
+    uint32_t expected_entries[5], original_entries[4], option_kids[3];
     uint32_t base = camera->obj.base + nodes;
     if (page->count != state->original_page_count + 1 ||
         state->original_page_count > 4 ||
@@ -1087,25 +1088,36 @@ static int validate_installed_nodes(struct camera_layout *camera, uint32_t nodes
         return 0;
     if (!read_exact(camera->pid, base, &row, sizeof(row)) ||
         !read_exact(camera->pid, base + 0x28, &off, sizeof(off)) ||
-        !read_exact(camera->pid, base + 0x50, &logc3, sizeof(logc3)))
+        !read_exact(camera->pid, base + 0x50, &logc3, sizeof(logc3)) ||
+        !read_exact(camera->pid, base + 0x78, &slog2, sizeof(slog2)))
         return 0;
     if (row.vptr != camera->caution.base + NODE_VPTR_OFF ||
-        row.kids != base + 0x78 || row.count != 2 || row.props != base + 0xa0 ||
-        off.vptr != row.vptr || off.kids || off.count || off.props != base + 0xd8 ||
-        logc3.vptr != row.vptr || logc3.kids || logc3.count || logc3.props != base + 0x11c ||
+        row.kids != base + MM_MENU_LOOK_KIDS_OFF || row.count != 3 ||
+        row.props != base + MM_MENU_ROW_DESC_OFF ||
+        off.vptr != row.vptr || off.kids || off.count ||
+        off.props != base + MM_MENU_OFF_DESC_OFF ||
+        logc3.vptr != row.vptr || logc3.kids || logc3.count ||
+        logc3.props != base + MM_MENU_LOGC3_DESC_OFF ||
+        slog2.vptr != row.vptr || slog2.kids || slog2.count ||
+        slog2.props != base + MM_MENU_SLOG2_DESC_OFF ||
         !read_exact(camera->pid, row.kids, option_kids, sizeof(option_kids)) ||
-        option_kids[0] != base + 0x28 || option_kids[1] != base + 0x50)
+        option_kids[0] != base + 0x28 || option_kids[1] != base + 0x50 ||
+        option_kids[2] != base + 0x78)
         return 0;
     if (!read_exact(camera->pid, row.props, &row_list, sizeof(row_list)) ||
         !read_exact(camera->pid, off.props, &off_list, sizeof(off_list)) ||
         !read_exact(camera->pid, logc3.props, &logc3_list, sizeof(logc3_list)) ||
+        !read_exact(camera->pid, slog2.props, &slog2_list, sizeof(slog2_list)) ||
         row_list.count != 4 || off_list.count != 5 || logc3_list.count != 5 ||
-        row_list.items != base + 0xa8 || off_list.items != base + 0xe0 ||
-        logc3_list.items != base + 0x124)
+        slog2_list.count != 5 || row_list.items != base + MM_MENU_ROW_PROPS_OFF ||
+        off_list.items != base + MM_MENU_OFF_PROPS_OFF ||
+        logc3_list.items != base + MM_MENU_LOGC3_PROPS_OFF ||
+        slog2_list.items != base + MM_MENU_SLOG2_PROPS_OFF)
         return 0;
     if (!read_exact(camera->pid, row_list.items, row_props, sizeof(row_props)) ||
         !read_exact(camera->pid, off_list.items, off_props, sizeof(off_props)) ||
-        !read_exact(camera->pid, logc3_list.items, logc3_props, sizeof(logc3_props)))
+        !read_exact(camera->pid, logc3_list.items, logc3_props, sizeof(logc3_props)) ||
+        !read_exact(camera->pid, slog2_list.items, slog2_props, sizeof(slog2_props)))
         return 0;
     return row_props[0].id == 0 && row_props[0].type == 0 && row_props[0].value == 0x0204f18c &&
            row_props[1].id == 0x0b && row_props[1].type == 1 && row_props[1].value == 2 &&
@@ -1116,7 +1128,10 @@ static int validate_installed_nodes(struct camera_layout *camera, uint32_t nodes
            off_props[4].id == 0x10 && off_props[4].value == MM_VALUE_OFF &&
            logc3_props[0].id == 0 && logc3_props[0].value == 0x0204f20b &&
            logc3_props[3].id == 0x0f && logc3_props[3].value == MM_VALUE_LOGC3 &&
-           logc3_props[4].id == 0x10 && logc3_props[4].value == MM_VALUE_LOGC3;
+           logc3_props[4].id == 0x10 && logc3_props[4].value == MM_VALUE_LOGC3 &&
+           slog2_props[0].id == 0 && slog2_props[0].value == 0x0204f6cf &&
+           slog2_props[3].id == 0x0f && slog2_props[3].value == MM_VALUE_SLOG2 &&
+           slog2_props[4].id == 0x10 && slog2_props[4].value == MM_VALUE_SLOG2;
 }
 
 static int inspect_layout(struct camera_layout *camera, struct mm_menu_node *page,
@@ -1180,9 +1195,12 @@ static int inspect_layout(struct camera_layout *camera, struct mm_menu_node *pag
             !read_exact(camera->pid, camera->view.base + VTABLE_OFF, vtable, sizeof(vtable)) ||
             !read_page(camera, page, page_kids) ||
             look.magic != MM_LOOK_MAGIC ||
-            (look.applied != MM_VALUE_OFF && look.applied != MM_VALUE_LOGC3) ||
+            (look.applied != MM_VALUE_OFF && look.applied != MM_VALUE_LOGC3 &&
+             look.applied != MM_VALUE_SLOG2) ||
             state.value != look.applied ||
             (look.applied == MM_VALUE_LOGC3 && (!look.froze_gamma || !look.froze_matrix)) ||
+            (look.applied == MM_VALUE_SLOG2 &&
+             (!look.froze_gamma || look.froze_matrix || look.matrix_written)) ||
             (look.applied == MM_VALUE_OFF && (look.froze_gamma || look.froze_matrix || look.matrix_written)) ||
             !firmware_writers_match_look(&look) ||
             !payload_matches(camera, state_addr) ||
@@ -1200,6 +1218,12 @@ static int inspect_layout(struct camera_layout *camera, struct mm_menu_node *pag
         if (!read_resource(camera, STRING_LOOK_ID, "Look", look_text, look_size) ||
             !read_resource(camera, STRING_LOGC3_ID, "LogC3", logc3_text, logc3_size)) {
             set_message("Installed menu labels failed live verification");
+            return 0;
+        }
+        uint32_t slog2_text, slog2_size;
+        if (!read_resource(camera, STRING_SLOG2_ID, "S-Log2", &slog2_text, &slog2_size) ||
+            !target_path_has(camera, &camera->strings, slog2_text, slog2_size, 'r')) {
+            set_message("Installed S-Log2 label failed live verification");
             return 0;
         }
         char details[512];
@@ -1238,7 +1262,12 @@ static int inspect_layout(struct camera_layout *camera, struct mm_menu_node *pag
         copy_text(result_debug, details, sizeof(result_debug));
         *installed = 1;
         target_supported = 1;
-        set_message(look.applied == MM_VALUE_LOGC3 ? "Installed in RAM; Look is LogC3" : "Installed in RAM");
+        if (look.applied == MM_VALUE_LOGC3)
+            set_message("Installed in RAM; Look is LogC3");
+        else if (look.applied == MM_VALUE_SLOG2)
+            set_message("Installed in RAM; Look is S-Log2");
+        else
+            set_message("Installed in RAM");
         return 1;
     }
     if (state.magic || state.version) {
@@ -1252,7 +1281,7 @@ static int inspect_layout(struct camera_layout *camera, struct mm_menu_node *pag
     }
 
     if (installing) {
-        uint32_t off_text, off_size;
+        uint32_t off_text, off_size, slog2_text, slog2_size;
         if (!firmware_writers_match()) {
             set_message("ISP writer instructions are not stock; no memory was changed");
             return 0;
@@ -1284,10 +1313,12 @@ static int inspect_layout(struct camera_layout *camera, struct mm_menu_node *pag
         }
         if (!read_resource(camera, STRING_LOOK_ID, "Silent Control Dial", look_text, look_size) ||
             !read_resource(camera, STRING_LOGC3_ID, "Silent Multi Controller", logc3_text, logc3_size) ||
+        !read_resource(camera, STRING_SLOG2_ID, "S-Log2", &slog2_text, &slog2_size) ||
             !read_resource(camera, 0x04e109, "Off", &off_text, &off_size) ||
             *look_size < 5 || *logc3_size < 6 ||
             !target_path_has(camera, &camera->strings, *look_text, *look_size, 'r') ||
-            !target_path_has(camera, &camera->strings, *logc3_text, *logc3_size, 'r')) {
+        !target_path_has(camera, &camera->strings, *logc3_text, *logc3_size, 'r') ||
+        !target_path_has(camera, &camera->strings, slog2_text, slog2_size, 'r')) {
             set_message("Expected writable resource strings were not found");
             return 0;
         }
